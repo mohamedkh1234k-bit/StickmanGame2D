@@ -1,0 +1,136 @@
+"""
+test_game.py — quick logic tests for the game rules (game.py only).
+Run:  python test_game.py
+No window, no OpenGL needed.
+"""
+
+from game import (
+    COIN_POSITIONS, GRAVITY, JUMP_V, ROCK_POSITIONS, Game,
+)
+
+
+def _walk_to(game, target_x, dt=0.05):
+    """Walk the player to target_x (teleports x, keeps physics honest
+    for the vertical part — used to reach coins/rocks in tests)."""
+    game.player_x = target_x
+
+
+def test_collect_coin_adds_score():
+    g = Game()
+    assert g.score == 0 and g.coins_collected == 0
+    # walk into the first ground coin
+    _walk_to(g, COIN_POSITIONS[0][0])
+    g.update(0.05, set())
+    assert g.coins_collected == 1, "touching a coin must collect it"
+    assert g.score == 10, "one coin is +10 points"
+    # walking over the same spot again must not pay twice
+    g.update(0.05, set())
+    assert g.coins_collected == 1 and g.score == 10
+
+
+def test_air_coin_needs_jump():
+    g = Game()
+    # stand under the first air coin: on the ground it is out of reach
+    _walk_to(g, COIN_POSITIONS[4][0])
+    g.update(0.05, set())
+    assert g.coins_collected == 0, "air coin must not be reachable on foot"
+    # jump: at the top of the jump the coin is within reach
+    g.jump()
+    for _ in range(40):
+        g.update(0.05, set())
+        if g.coins_collected:
+            break
+    assert g.coins_collected == 1, "the jump must reach the air coin"
+
+
+def test_jump_physics():
+    g = Game()
+    g.jump()
+    assert not g.on_ground and g.vy == JUMP_V
+    highest = 0.0
+    for _ in range(100):
+        g.update(0.05, set())
+        highest = max(highest, g.feet_y)
+        if g.on_ground:
+            break
+    assert g.on_ground and g.feet_y == 0.0, "the jump must land back"
+    # jump height: v^2 / (2*g) = 34^2 / 110 = 10.5 (within one step)
+    assert 9.0 < highest < 12.0, f"jump height {highest} is wrong"
+    # no double jump while in the air
+    g.jump()
+    vy_before = g.vy
+    g.update(0.05, set())
+    g.jump()                       # ignored: not on the ground
+    assert g.vy < vy_before, "a second jump mid-air must be ignored"
+
+
+def test_rock_costs_a_life_and_invincibility():
+    g = Game()
+    assert g.lives == 3
+    _walk_to(g, ROCK_POSITIONS[0])
+    g.update(0.05, set())
+    assert g.lives == 2, "touching a rock costs 1 life"
+    assert g.invincible > 0, "a hit must start invincibility"
+    # standing on the rock during invincibility costs nothing more
+    for _ in range(10):
+        g.update(0.05, set())
+    assert g.lives == 2, "invincibility must block repeated hits"
+
+
+def test_collect_all_coins_wins():
+    g = Game()
+    for i, (x, y) in enumerate(COIN_POSITIONS):
+        _walk_to(g, x)
+        g.feet_y = 0.0
+        g.on_ground = True
+        if y > 25:                 # air coin: fake a jump to its height
+            g.feet_y = 10.0
+            g.on_ground = False
+            g.vy = 0.0
+        g.update(0.05, set())
+        g.feet_y = 0.0
+        g.on_ground = True
+        g.vy = 0.0
+    assert g.coins_collected == 8, "all 8 coins must be collectable"
+    assert g.score == 80
+    assert g.state == "won", "8/8 coins must win the game"
+
+
+def test_losing_all_lives_loses():
+    g = Game()
+    g.lives = 1
+    _walk_to(g, ROCK_POSITIONS[0])
+    g.update(0.05, set())
+    assert g.lives == 0
+    assert g.state == "lost", "0 lives must lose the game"
+
+
+def test_restart_after_win_or_lose():
+    g = Game()
+    g.debug_win()
+    assert g.state == "won"
+    g.reset()
+    assert g.state == "playing" and g.score == 0
+    assert g.coins_collected == 0 and g.lives == 3
+    assert g.player_x == 10.0 and g.feet_y == 0.0
+
+
+def test_pause_freezes_the_game():
+    g = Game()
+    g.toggle_pause()
+    assert g.state == "paused"
+    _walk_to(g, COIN_POSITIONS[0][0])
+    g.update(0.5, {"right"})
+    assert g.coins_collected == 0, "a paused game must not collect"
+    assert g.player_x == COIN_POSITIONS[0][0], "teleport was direct"
+    g.toggle_pause()
+    assert g.state == "playing"
+
+
+if __name__ == "__main__":
+    tests = [v for k, v in sorted(globals().items())
+             if k.startswith("test_")]
+    for t in tests:
+        t()
+        print(f"PASS {t.__name__}")
+    print(f"\nAll {len(tests)} tests passed.")
