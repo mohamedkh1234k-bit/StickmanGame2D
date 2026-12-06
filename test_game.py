@@ -5,7 +5,7 @@ No window, no OpenGL needed.
 """
 
 from game import (
-    COIN_POSITIONS, GRAVITY, JUMP_V, ROCK_POSITIONS, Game,
+    COIN_POSITIONS, GRAVITY, JUMP_V, ROCK_POSITIONS, START_X, Game,
 )
 
 
@@ -17,6 +17,7 @@ def _walk_to(game, target_x, dt=0.05):
 
 def test_collect_coin_adds_score():
     g = Game()
+    g.start()  # the game opens on the menu; SPACE starts it
     assert g.score == 0 and g.coins_collected == 0
     # walk into the first ground coin
     _walk_to(g, COIN_POSITIONS[0][0])
@@ -30,6 +31,7 @@ def test_collect_coin_adds_score():
 
 def test_air_coin_needs_jump():
     g = Game()
+    g.start()  # the game opens on the menu; SPACE starts it
     # stand under the first air coin: on the ground it is out of reach
     _walk_to(g, COIN_POSITIONS[4][0])
     g.update(0.05, set())
@@ -45,6 +47,7 @@ def test_air_coin_needs_jump():
 
 def test_jump_physics():
     g = Game()
+    g.start()  # the game opens on the menu; SPACE starts it
     g.jump()
     assert not g.on_ground and g.vy == JUMP_V
     highest = 0.0
@@ -66,6 +69,7 @@ def test_jump_physics():
 
 def test_rock_costs_a_life_and_invincibility():
     g = Game()
+    g.start()  # the game opens on the menu; SPACE starts it
     assert g.lives == 3
     _walk_to(g, ROCK_POSITIONS[0])
     g.update(0.05, set())
@@ -79,6 +83,7 @@ def test_rock_costs_a_life_and_invincibility():
 
 def test_collect_all_coins_wins():
     g = Game()
+    g.start()  # the game opens on the menu; SPACE starts it
     for i, (x, y) in enumerate(COIN_POSITIONS):
         _walk_to(g, x)
         g.feet_y = 0.0
@@ -98,6 +103,7 @@ def test_collect_all_coins_wins():
 
 def test_losing_all_lives_loses():
     g = Game()
+    g.start()  # the game opens on the menu; SPACE starts it
     g.lives = 1
     _walk_to(g, ROCK_POSITIONS[0])
     g.update(0.05, set())
@@ -107,16 +113,56 @@ def test_losing_all_lives_loses():
 
 def test_restart_after_win_or_lose():
     g = Game()
+    g.start()  # the game opens on the menu; SPACE starts it
     g.debug_win()
     assert g.state == "won"
     g.reset()
-    assert g.state == "playing" and g.score == 0
+    assert g.state == "menu" and g.score == 0
     assert g.coins_collected == 0 and g.lives == 3
-    assert g.player_x == 10.0 and g.feet_y == 0.0
+    assert g.player_x == START_X and g.feet_y == 0.0
+    g.start()
+    assert g.state == "playing", "SPACE after reset must start the game"
+
+
+def test_game_opens_on_the_menu():
+    g = Game()
+    assert g.state == "menu", "the game must open on the start screen"
+    g.start()
+    assert g.state == "playing", "SPACE / Enter starts the game"
+    g.start()
+    assert g.state == "playing", "starting twice must stay playing"
+
+
+def test_menu_freezes_the_game():
+    g = Game()
+    assert g.state == "menu"
+    # walking into a coin while still on the menu must collect nothing
+    _walk_to(g, COIN_POSITIONS[0][0])
+    g.update(0.5, {"right"})
+    assert g.coins_collected == 0, "the menu must not collect coins"
+    assert g.player_x == COIN_POSITIONS[0][0], "teleport was direct"
+    # jumping on the menu must do nothing
+    g.jump()
+    assert g.on_ground and g.vy == 0.0, "no jumping before the game starts"
+
+
+def test_labels_toggle_does_not_change_game_state():
+    # the H / F1 labels are display only: toggling them must never
+    # change the game (menu, score, lives, or state)
+    import main
+    before_state = main.game.state
+    before_score = main.game.score
+    before_lives = main.game.lives
+    main.toggle_labels()
+    main.toggle_labels()
+    assert main.game.state == before_state
+    assert main.game.score == before_score
+    assert main.game.lives == before_lives
 
 
 def test_pause_freezes_the_game():
     g = Game()
+    g.start()  # the game opens on the menu; SPACE starts it
     g.toggle_pause()
     assert g.state == "paused"
     _walk_to(g, COIN_POSITIONS[0][0])

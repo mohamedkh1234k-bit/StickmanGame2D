@@ -9,23 +9,36 @@ OpenGL only shows the pixels; it draws nothing by itself.
 
 ## How to play
 
+When the game opens you see the **start screen**: the goal in one
+line, the keys, and "Press SPACE to start". Press **SPACE** (or
+Enter) and you play. While you play, a short hint line under the
+score always reminds you of the goal.
+
 **Goal:** collect all **8 coins** (+10 points each). A rock costs
 **1 life** — you have 3 lives. Collect every coin and you win;
 lose all 3 lives and it is game over. Press **R** to play again.
 
 - **4 coins** sit on the ground — just walk into them.
 - **4 coins** float up in the air — you must **jump** to reach
-  them (on the ground they are out of reach).
+  them (on the ground they are out of reach). The coins gently
+  pulse (grow and shrink) so you can spot them.
 - **3 rocks** sit on the ground. Touch one and you lose a life,
   get pushed back, and flash for 2 seconds (invincible while
   flashing). Jump **over** a rock and it cannot hurt you.
+
+**The scene is a little island in the sea** (the Treasure Island
+look): light-blue sky, green island with sandy ends, blue water
+around it, palm trees at the edges, flowers on the grass — and the
+sun still travels day → sunset → night.
 
 ## Controls
 
 | Key | What it does |
 | --- | --- |
+| Space / Enter | Start the game (on the menu) |
 | Left / Right arrows | Walk |
 | Up arrow / Space | Jump |
+| H or F1 | Show the algorithms: a label next to one example of each of the 7 algorithms (display only — it never changes the game) |
 | P | Pause / resume |
 | R | Restart (from any state, even win / game over) |
 | S | Change the stickman size (1.0 / 1.4 / 0.7) |
@@ -38,7 +51,9 @@ lose all 3 lives and it is game over. Press **R** to play again.
 pip install -r requirements.txt   # only PyOpenGL
 python test_algorithms.py         # unit tests, no window needed
 python test_game.py               # game-rules tests, no window
-python main.py                    # the game
+python main.py                    # the game (opens on the start screen)
+python main.py --start            # skip the menu, start playing
+python main.py --labels           # start with the algorithm labels on
 ```
 
 - **Windows:** `freeglut.dll` is already next to `main.py`. Just run
@@ -54,8 +69,10 @@ python main.py                    # the game
 (`steps = max(|dx|, |dy|)`), then walk from the start to the end in
 equal small steps (`x += dx/steps`, `y += dy/steps`), rounding each
 step to a pixel. Simple, but it uses floats and a division per step.
-**Used for:** the stickman's arms, legs and body, the ground lines,
-the sun rays, the house door.
+**Used for:** the stickman's arms, legs and body (drawn twice, 1
+pixel apart, so the lines read thick), the sun rays, the house
+door, the flower stems, the coin sparkles, and the wave dashes
+on the sea.
 **Say in 30 seconds:** "DDA divides the line into equal steps and
 walks along it — one step per pixel on the longest side."
 
@@ -64,8 +81,10 @@ walks along it — one step per pixel on the longest side."
 **The idea:** a decision variable (`err`) tells you at each pixel
 whether to step East or North-East. No floats, no division — that is
 why it is faster than DDA and the classic textbook algorithm.
-**Used for:** the mountain edges, the tree trunks, the house walls,
-and the outline of every rock.
+**Used for:** the mountain edges, the tree trunks (the palm
+trunks are three short segments curving outwards), the house
+walls, the outline of every rock, and the light top edge of
+each rock.
 **Say in 30 seconds:** "Bresenham picks the next pixel with one
 integer decision — no floats, no division, so it is fast."
 
@@ -76,7 +95,8 @@ integer decision — no floats, no division, so it is fast."
 South-East. Compute only **one octant** (1/8 of the circle) — the
 other seven come free from 8-way symmetry.
 **Used for:** the sun, the stickman's head and eyes, the clouds —
-and every **coin** (a filled disc + a darker ring).
+and every **coin** (a gold disc + a lighter inner disc + a darker
+ring), the flower petals, and the palm coconuts.
 **Say in 30 seconds:** "We draw one eighth of the circle and mirror
 it seven times — the midpoint test tells us which pixel is closer."
 
@@ -96,7 +116,8 @@ regions, and four-way symmetry."
 `t` from 0 to 1. `P0` and `P1` are the endpoints; `m0` and `m1`
 are the **tangent vectors** — the direction the curve leaves
 `P0` and arrives at `P1`. Change a tangent, and the curve bends.
-**Used for:** the stickman's smile, and the curved hill silhouette.
+**Used for:** the stickman's smile, and the curved grass top of
+the island (one Hermite curve, filled down to the island body).
 **Say in 30 seconds:** "A Hermite curve is a smooth bend between
 two points — the tangents at the ends decide how it bends."
 
@@ -106,8 +127,10 @@ two points — the tangents at the ends decide how it bends."
 A convex polygon crosses each scanline **exactly twice** — fill
 every pixel between the two crossing points. That is the whole
 algorithm.
-**Used for:** the two mountain triangles, the house roof, the tree
-canopies — and every **rock** (a convex pentagon, filled solid).
+**Used for:** the island body (a wide trapezoid) and its sandy
+ends, the sea rectangle, the two mountain triangles, the house
+roof, the tree canopies, the palm leaves — and every **rock**
+(a convex pentagon, filled solid).
 **Say in 30 seconds:** "For each row, find the two edges the row
 crosses and colour everything in between."
 
@@ -120,7 +143,8 @@ scaling multiplies by `sx, sy`; reflection flips the sign of `x`.
 Rotating about a point means: move to the origin, rotate, move back.
 **Used for:** walking (translation), arm/leg swing and the sun arc
 (rotation), the S key (scaling), the T key (reflection — the
-stickman is mirrored across a vertical line).
+stickman is mirrored across a vertical line), and the coin pulse
+(scaling up and down, so the coins stand out).
 **Say in 30 seconds:** "Every movement is one matrix times the
 points — translate to walk, rotate to swing, scale to grow, reflect
 to mirror."
@@ -155,8 +179,8 @@ to mirror."
 | `algorithms.py` | The 7 algorithms — one short function each |
 | `transformations.py` | 3×3 matrices: translate, rotate, scale, reflect |
 | `shapes.py` | The scene + coins + rocks, built only from those algorithms |
-| `game.py` | The rules: walk, jump, coins, rocks, score, lives, win/lose (no OpenGL) |
-| `main.py` | The window, the HUD, the keyboard, the animation loop |
+| `game.py` | The rules: menu / playing / paused / won / lost, walk, jump, coins, rocks, score, lives, win/lose (no OpenGL) |
+| `main.py` | The window, the start screen, the HUD + hint line, the H/F1 algorithm labels, the keyboard, the animation loop |
 | `test_algorithms.py` | Unit tests for every algorithm and matrix |
 | `test_game.py` | Tests for the game rules (collect, jump, hit, win, lose) |
 

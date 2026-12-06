@@ -20,8 +20,10 @@ between their centres is less than the sum of their radii.
 The player is one circle: centre (x, ground + feet + 10), radius 6.
 A coin is a circle of radius 2, a rock a circle of radius 3.5.
 
-States: 'playing' | 'paused' | 'won' | 'lost'.  R restarts from
-any state.  P pauses.  Space / Up arrow jumps.
+States: 'menu' | 'playing' | 'paused' | 'won' | 'lost'.  The game
+opens on the menu; SPACE (or Enter) starts it.  R restarts from
+any state (straight back into play).  P pauses.  Space / Up arrow
+jumps (only while playing).
 """
 
 import math
@@ -37,14 +39,14 @@ COLLECT_DIST = PLAYER_R + COIN_R    # 8.0
 HIT_DIST = PLAYER_R + ROCK_R        # 9.5
 INVINCIBLE_TIME = 2.0    # seconds of flashing safety after a hit
 
-START_X = 10.0
+START_X = 56.0
 MIN_X, MAX_X = 5.0, 95.0
 
 # 8 coins: 4 on the ground (walk into them), 4 up in the air
 # (you must jump — on the ground they are out of reach).
 COIN_POSITIONS = [
     (18, 19), (30, 19), (46, 19), (66, 19),     # ground coins
-    (38, 31), (54, 31), (76, 31), (90, 31),     # air coins (jump!)
+    (38, 31), (50, 31), (76, 31), (90, 31),     # air coins (jump!)
 ]
 ROCK_POSITIONS = [24, 48, 70]        # x of each rock, on the ground
 ROCK_CENTER_Y = 15.0                # centre of the rock circle
@@ -71,7 +73,12 @@ class Game:
         self.taken = set()       # indices of collected coins
         self.lives = MAX_LIVES
         self.invincible = 0.0    # seconds of flashing safety left
-        self.state = "playing"   # playing | paused | won | lost
+        self.state = "menu"      # menu | playing | paused | won | lost
+
+    def start(self):
+        """SPACE / Enter on the menu: start playing."""
+        if self.state == "menu":
+            self.state = "playing"
 
     @property
     def player_center(self):

@@ -5,18 +5,29 @@ World: 100 x 75, ground at y = 12.  Every object below is made
 of pixels returned by algorithms.py, moved around with the
 matrices of transformations.py.  OpenGL only draws the pixels.
 
+The scene is a small island in the sea (like Treasure Island):
+light-blue sky, the green island with sandy ends sitting in blue
+water, palm trees at the edges, and the stickman walking on the
+grass.  The sun still travels day -> sunset -> night.
+
 Where each algorithm is used (so you can point at it):
-  DDA line            ground lines, stickman arms/legs/body, sun rays, house door
-  Bresenham line      mountain edges, tree trunks, house walls
-  Midpoint circle     sun, stickman head + eyes, clouds
+  DDA line            stickman arms/legs/body, sun rays, house door,
+                      flower stems, coin sparkles, wave dashes
+  Bresenham line      mountain edges, tree trunks (incl. palm trunks),
+                      house walls, rock outline + light top edge
+  Midpoint circle     sun, stickman head + eyes, clouds, coins,
+                      palm coconuts
   Midpoint ellipse    stickman ears, clouds, pond
-  Hermite curve       stickman smile, curved hill silhouette
-  Convex polygon fill mountain triangles, house roof, tree canopies
+  Hermite curve       stickman smile, curved grass top of the island
+  Convex polygon fill island body, sand ends, mountain triangles,
+                      house roof, tree canopies, palm leaves, rocks
   Transformations     walking (translate), limb swing + sun arc (rotate),
-                      S-key size (scale), T-key mirror (reflect)
-Coins: midpoint circle (gold disc) — the game's collectables.
-Rocks: convex-polygon fill (grey pentagon) + Bresenham outline —
-the game's hazards.
+                      S-key size (scale), T-key mirror (reflect),
+                      coin pulse (scale)
+Coins: gold disc (midpoint circle) + lighter inner disc + darker
+ring + 4 sparkle lines — the game's collectables.
+Rocks: convex-pentagon fill (grey) + dark Bresenham outline +
+light top edge — the game's hazards.
 """
 
 import math
@@ -31,52 +42,80 @@ from transformations import (
 
 GROUND_Y = 12
 
-# colours (r, g, b) ------------------------------------------------------
-C_GROUND = (0.25, 0.60, 0.25)
-C_HILL = (0.30, 0.55, 0.30)
+# colours (r, g, b) — the island palette, like Treasure Island --------
+C_SKY_DAY = (0.53, 0.81, 0.98)       # light sky blue (in main.py)
+C_OCEAN = (0.10, 0.35, 0.75)         # blue sea around the island
+C_WAVE = (0.85, 0.92, 1.00)          # white wave dashes on the water
+C_GRASS = (0.25, 0.62, 0.25)         # bright green grass top
+C_ISLAND = (0.16, 0.45, 0.18)        # darker green island body
+C_SAND = (0.85, 0.75, 0.45)          # sandy beach at the island ends
 C_MTN1 = (0.35, 0.45, 0.60)
 C_MTN2 = (0.45, 0.55, 0.70)
 C_MTN_EDGE = (0.20, 0.28, 0.40)
 C_HOUSE = (0.85, 0.65, 0.40)
 C_ROOF = (0.70, 0.25, 0.20)
 C_DOOR = (0.45, 0.28, 0.12)
-C_TRUNK = (0.45, 0.30, 0.15)
+C_TRUNK = (0.45, 0.28, 0.12)
 C_TREE = (0.15, 0.55, 0.20)
+C_PALM = (0.20, 0.68, 0.28)
 C_POND = (0.30, 0.60, 0.90)
 C_SUN = (1.00, 0.85, 0.20)
 C_CLOUD = (1.00, 1.00, 1.00)
 C_MAN = (0.08, 0.08, 0.08)
 C_COIN = (1.00, 0.80, 0.10)          # gold
+C_COIN_LIGHT = (1.00, 0.92, 0.45)    # lighter gold, inner disc
 C_COIN_EDGE = (0.70, 0.50, 0.05)
+C_SPARKLE = (1.00, 0.95, 0.60)
 C_ROCK = (0.45, 0.45, 0.48)          # grey
 C_ROCK_EDGE = (0.25, 0.25, 0.28)
+C_ROCK_TOP = (0.72, 0.72, 0.75)      # light edge where the sun hits
+C_FLOWER = (1.00, 0.45, 0.65)        # pink petals
+C_FLOWER_CENTRE = (1.00, 0.85, 0.20)
+C_STEM = (0.15, 0.50, 0.15)
 
 
 # ----------------------------------------------------------------------
-# Background
+# The island in the sea
 # ----------------------------------------------------------------------
-def ground_points():
-    """Ground: a few horizontal DDA lines (the grass)."""
-    pts = []
-    for y in (GROUND_Y, GROUND_Y - 1, GROUND_Y - 3):
-        pts += dda_line(0, y, 100, y)
-    return [(C_GROUND, pts)]
+def ocean_points():
+    """The sea: a blue rectangle (convex-polygon fill) with a few
+    short white wave dashes (DDA lines) on its surface."""
+    out = [(C_OCEAN,
+            sorted(convex_polygon_fill([(0, 0), (100, 0),
+                                        (100, 6), (0, 6)])))]
+    waves = []
+    for x0 in (12, 38, 62, 86):
+        waves += dda_line(x0, 4, x0 + 6, 4)
+    out.append((C_WAVE, waves))
+    return out
 
 
-def hill_points():
-    """Curved hill silhouette: ONE Hermite curve.
-    P0=(0,16) -> P1=(100,16), tangents lift it into a gentle bump."""
-    pts = hermite_curve((0, 16), (100, 16), (40, 14), (40, -6), steps=80)
-    # fill under the curve down to the ground
+def island_points():
+    """The island: darker-green body (convex trapezoid), sandy
+    triangles at the two ends, and a bright grass top whose edge
+    is ONE Hermite curve, filled down to the body."""
+    out = []
+    # body: a wide trapezoid, wider at the water line
+    body = [(0, 12), (8, 5), (92, 5), (100, 12)]
+    out.append((C_ISLAND, sorted(convex_polygon_fill(body))))
+    # sand at the left and right ends, where the island meets the sea
+    out.append((C_SAND, sorted(convex_polygon_fill(
+        [(0, 12), (9, 5), (0, 5)]))))
+    out.append((C_SAND, sorted(convex_polygon_fill(
+        [(100, 12), (91, 5), (100, 5)]))))
+    # grass top: a gentle Hermite bump, filled down to y = 10
+    pts = hermite_curve((0, 12), (100, 12), (30, 5), (30, -5), steps=80)
     filled = set(pts)
     for x, y in pts:
-        for yy in range(GROUND_Y, y + 1):
+        for yy in range(10, y + 1):
             filled.add((x, yy))
-    return [(C_HILL, sorted(filled))]
+    out.append((C_GRASS, sorted(filled)))
+    return out
 
 
 def mountain_points():
-    """Two mountains: Bresenham edges + convex-polygon fill (triangles)."""
+    """Two mountains in the distance: Bresenham edges +
+    convex-polygon fill (triangles)."""
     out = []
     for verts, colour in [([(8, 12), (24, 42), (40, 12)], C_MTN1),
                           ([(55, 12), (72, 36), (88, 12)], C_MTN2)]:
@@ -111,7 +150,6 @@ def house_points():
 
 def tree_points(x, y, s=1.0):
     """A tree: Bresenham trunk + convex-fill triangle canopy."""
-    w = max(1, int(2 * s))
     trunk = bresenham_line(x, y, x, y + int(6 * s))
     top = [(x - int(5 * s), y + int(6 * s)),
            (x, y + int(13 * s)),
@@ -120,9 +158,47 @@ def tree_points(x, y, s=1.0):
             (C_TREE, sorted(convex_polygon_fill(top)))]
 
 
+def palm_points(x, y, lean):
+    """A palm at the island edge: a curved trunk made of short
+    Bresenham segments, a fan of convex-fill leaves, and two
+    coconuts (midpoint circles).  lean = -1 (leans left) or +1."""
+    out = []
+    # trunk: three short segments, curving outwards
+    trunk = set()
+    pts = [(x, y), (x + lean, y + 4), (x + 2 * lean, y + 8),
+           (x + 3 * lean, y + 11)]
+    for a, b in zip(pts, pts[1:]):
+        trunk.update(bresenham_line(*a, *b))
+    out.append((C_TRUNK, sorted(trunk)))
+    # leaves: three filled triangles fanning from the crown
+    cx, cy = x + 3 * lean, y + 11
+    for tri in [[(cx, cy), (cx + 6 * lean, cy + 2), (cx + 4 * lean, cy + 5)],
+                [(cx, cy), (cx - 1 * lean, cy + 5), (cx + 3 * lean, cy + 5)],
+                [(cx, cy), (cx - 6 * lean, cy + 2), (cx - 4 * lean, cy + 5)]]:
+        out.append((C_PALM, sorted(convex_polygon_fill(tri))))
+    # coconuts: two small midpoint circles under the crown
+    out.append((C_TRUNK, sorted(midpoint_circle(cx - lean, cy - 1, 1)
+                                + midpoint_circle(cx + lean, cy - 1, 1))))
+    return out
+
+
+def flower_points(x, y):
+    """A small flower on the grass: DDA stem, 4 pink petals
+    (midpoint circles) and a yellow centre."""
+    out = [(C_STEM, dda_line(x, y, x, y + 2))]
+    petals = set()
+    for px, py in [(x - 1, y + 3), (x + 1, y + 3),
+                   (x, y + 4), (x, y + 2)]:
+        petals.update(filled_circle(px, py, 1))
+    out.append((C_FLOWER, sorted(petals)))
+    out.append((C_FLOWER_CENTRE, sorted(filled_circle(x, y + 3, 1))))
+    return out
+
+
 def pond_points():
-    """Pond: filled ellipse (midpoint ellipse)."""
-    return [(C_POND, sorted(filled_ellipse(58, 10, 10, 3)))]
+    """Pond: filled ellipse (midpoint ellipse), a small puddle
+    sitting on the grass."""
+    return [(C_POND, sorted(filled_ellipse(22, 12, 7, 2)))]
 
 
 # ----------------------------------------------------------------------
@@ -144,27 +220,44 @@ def sun_points(cx, cy, r=5):
 
 
 def cloud_points(cx, cy):
-    """A cloud: midpoint circles + a midpoint ellipse, white."""
-    pts = set(midpoint_circle(cx, cy, 3))
-    pts.update(midpoint_circle(cx + 4, cy + 1, 3))
-    pts.update(midpoint_ellipse(cx + 2, cy, 6, 2))
+    """A bigger, softer cloud: overlapping midpoint ellipses and
+    circles, all white."""
+    pts = set()
+    pts.update(filled_ellipse(cx, cy, 8, 3))
+    pts.update(filled_ellipse(cx + 6, cy + 1, 6, 2))
+    pts.update(filled_ellipse(cx - 6, cy + 1, 5, 2))
+    pts.update(midpoint_circle(cx, cy + 1, 3))
+    pts.update(midpoint_circle(cx + 5, cy + 2, 3))
     return [(C_CLOUD, sorted(pts))]
 
 
 # ----------------------------------------------------------------------
 # Game objects: coins (collect) and rocks (hurt)
 # ----------------------------------------------------------------------
-def coin_points(x, y):
-    """A coin: filled disc (midpoint circle) + a darker outline ring.
-    Coins are the game's collectables: +10 points each."""
-    out = [(C_COIN, sorted(filled_circle(x, y, 2)))]
-    out.append((C_COIN_EDGE, sorted(midpoint_circle(x, y, 2))))
+def coin_points(x, y, scale=1.0):
+    """A coin that looks like a coin: gold disc (midpoint circle),
+    lighter inner disc, darker ring, and 4 sparkle lines (DDA)
+    at the corners.  scale > 1 makes it pulse (transformation)."""
+    disc = filled_circle(x, y, 2)
+    inner = filled_circle(x, y, 1)
+    ring = midpoint_circle(x, y, 2)
+    sparkle = []
+    for sx, sy in [(1, 1), (1, -1), (-1, 1), (-1, -1)]:
+        sparkle += dda_line(x + 3 * sx, y + 3 * sy,
+                            x + 4 * sx, y + 4 * sy)
+    out = []
+    for colour, pts in [(C_COIN, disc), (C_COIN_LIGHT, inner),
+                        (C_COIN_EDGE, ring), (C_SPARKLE, sparkle)]:
+        if scale != 1.0:
+            pts = scale_points(pts, scale, scale, x, y)
+        out.append((colour, pts))
     return out
 
 
 def rock_points(x):
     """A rock: a convex pentagon, filled by the scanline fill and
-    outlined with Bresenham — the game's hazard (-1 life on touch).
+    outlined with Bresenham, plus a lighter top edge where the
+    sun hits it — the game's hazard (-1 life on touch).
     The pentagon is convex: every turn goes the same way, so the
     scanline fill always finds exactly two crossings per row."""
     verts = [(x - 4, 12), (x - 3, 17), (x, 19), (x + 4, 16), (x + 3, 12)]
@@ -172,45 +265,58 @@ def rock_points(x):
     n = len(verts)
     for i in range(n):
         edge.update(bresenham_line(*verts[i], *verts[(i + 1) % n]))
+    # light top edge: the two upper sides, in a lighter grey
+    top = bresenham_line(x - 3, 17, x, 19) + bresenham_line(x, 19, x + 4, 16)
     return [(C_ROCK_EDGE, sorted(edge)),
-            (C_ROCK, sorted(convex_polygon_fill(verts)))]
+            (C_ROCK, sorted(convex_polygon_fill(verts))),
+            (C_ROCK_TOP, top)]
 
 
 # ----------------------------------------------------------------------
 # Stickman — built in LOCAL coordinates (feet at (0, 0), head ~ (0, 20)),
 # then transformed: scale -> reflect (T key) -> translate to the ground.
+# The limbs are drawn twice, offset by 1 pixel, so they read as
+# thick lines (OpenGL points ignore glLineWidth, so the thickness
+# is done here, in the pixels themselves).
 # ----------------------------------------------------------------------
+def _thick(pts):
+    """Draw a line twice, offset by 1 pixel: a thick line."""
+    return pts + [(x + 1, y) for x, y in pts]
+
+
 def stickman_points(x, ground_y, swing_deg, scale=1.0, mirrored=False):
     """swing_deg: how far the arms/legs are swung (walking).
     Returns a list of (colour, points)."""
-    parts = []  # (colour, local points, pivot) — pivot for rotation
+    parts = []  # (colour, local points, thick?)
 
     # head: midpoint circle
-    parts.append((C_MAN, midpoint_circle(0, 20, 4), None))
+    parts.append((C_MAN, midpoint_circle(0, 20, 4), False))
     # eyes: two tiny midpoint circles
-    parts.append((C_MAN, midpoint_circle(-2, 21, 1), None))
-    parts.append((C_MAN, midpoint_circle(2, 21, 1), None))
+    parts.append((C_MAN, midpoint_circle(-2, 21, 1), False))
+    parts.append((C_MAN, midpoint_circle(2, 21, 1), False))
     # ears: two midpoint ellipses
-    parts.append((C_MAN, midpoint_ellipse(-4, 20, 1, 2), None))
-    parts.append((C_MAN, midpoint_ellipse(4, 20, 1, 2), None))
+    parts.append((C_MAN, midpoint_ellipse(-4, 20, 1, 2), False))
+    parts.append((C_MAN, midpoint_ellipse(4, 20, 1, 2), False))
     # smile: Hermite curve (dips down in the middle)
     parts.append((C_MAN,
-                  hermite_curve((-2, 18), (2, 18), (2, -2), (2, 2)), None))
-    # body: DDA line
-    parts.append((C_MAN, dda_line(0, 16, 0, 8), None))
+                  hermite_curve((-2, 18), (2, 18), (2, -2), (2, 2)), False))
+    # body: DDA line, thick
+    parts.append((C_MAN, dda_line(0, 16, 0, 8), True))
     # arms: DDA lines, rotated about the shoulder (0, 14) by +/- swing
     arm_l = rotate_points(dda_line(0, 14, -6, 10), swing_deg, 0, 14)
     arm_r = rotate_points(dda_line(0, 14, 6, 10), -swing_deg, 0, 14)
-    parts.append((C_MAN, arm_l, None))
-    parts.append((C_MAN, arm_r, None))
+    parts.append((C_MAN, arm_l, True))
+    parts.append((C_MAN, arm_r, True))
     # legs: DDA lines, rotated about the hip (0, 8) by -/+ swing
     leg_l = rotate_points(dda_line(0, 8, -4, 0), -swing_deg, 0, 8)
     leg_r = rotate_points(dda_line(0, 8, 4, 0), swing_deg, 0, 8)
-    parts.append((C_MAN, leg_l, None))
-    parts.append((C_MAN, leg_r, None))
+    parts.append((C_MAN, leg_l, True))
+    parts.append((C_MAN, leg_r, True))
 
     out = []
-    for colour, pts, _ in parts:
+    for colour, pts, thick in parts:
+        if thick:
+            pts = _thick(pts)
         # 1) scale about the body centre (0, 10)
         pts = scale_points(pts, scale, scale, 0, 10)
         # 2) mirror across the vertical line x = 0 (T key)
@@ -227,21 +333,24 @@ def stickman_points(x, ground_y, swing_deg, scale=1.0, mirrored=False):
 # ----------------------------------------------------------------------
 def build_scene(state):
     """state: dict with stick_x, stick_y, swing, scale, mirrored,
-    sun_x, sun_y, clouds (list of (x, y)), coins (list of (x, y)),
-    rocks (list of x), show_stickman (False while flashing after a
-    rock hit).  Returns [(colour, points)]."""
+    sun_x, sun_y, clouds (list of (x, y)), coins (list of
+    (x, y, scale)), rocks (list of x), show_stickman (False while
+    flashing after a rock hit).  Returns [(colour, points)]."""
     scene = []
-    scene += hill_points()
     scene += mountain_points()
-    scene += ground_points()
-    scene += house_points()
-    for tx, ty in [(20, 12), (34, 12), (95, 12)]:
-        scene += tree_points(tx, ty)
+    scene += ocean_points()
+    scene += island_points()
     scene += pond_points()
+    scene += house_points()
+    scene += tree_points(34, 12)
+    scene += palm_points(6, 12, -1)      # palm at the left island edge
+    scene += palm_points(94, 12, 1)      # palm at the right island edge
+    for fx in (12, 40, 58, 76):
+        scene += flower_points(fx, 12)
     for rx in state["rocks"]:
         scene += rock_points(rx)
-    for cx, cy in state["coins"]:
-        scene += coin_points(cx, cy)
+    for cx, cy, cs in state["coins"]:
+        scene += coin_points(cx, cy, cs)
     scene += sun_points(state["sun_x"], state["sun_y"])
     for cx, cy in state["clouds"]:
         scene += cloud_points(cx, cy)
