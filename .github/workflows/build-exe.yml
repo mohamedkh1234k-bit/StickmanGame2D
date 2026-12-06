@@ -1,0 +1,48 @@
+name: Build Windows exe
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-exe.yml'
+      - 'main.py'
+      - 'game.py'
+      - 'shapes.py'
+      - 'algorithms.py'
+      - 'transformations.py'
+      - 'requirements.txt'
+      - 'freeglut.dll.b64'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore freeglut.dll
+        run: certutil -decode freeglut.dll.b64 freeglut.dll
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller Pillow
+      - name: Run tests
+        run: |
+          python test_algorithms.py
+          python test_game.py
+      - name: Build exe
+        run: pyinstaller --onefile --windowed --name StickmanGame2D --add-binary "freeglut.dll;." main.py
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: Stickman Game 2D v1.0.0 (Windows)
+          body: |
+            Download StickmanGame2D.exe, double-click it and play — no Python needed.
+            Controls: Left/Right to walk, Up/Space to jump, collect 8 coins, avoid the rocks. P pause, R restart, ESC exit.
+          files: dist/StickmanGame2D.exe
