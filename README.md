@@ -103,9 +103,8 @@ walks along it — one step per pixel on the longest side."
 whether to step East or North-East. No floats, no division — that is
 why it is faster than DDA and the classic textbook algorithm.
 **Used for:** the tree trunks (the palm
-trunks are three short segments curving outwards), the house
-walls, the outline of every rock, and the light top edge of
-each rock.
+trunks are three short segments curving outwards) and the house
+walls.
 **Say in 30 seconds:** "Bresenham picks the next pixel with one
 integer decision — no floats, no division, so it is fast."
 
@@ -117,7 +116,8 @@ South-East. Compute only **one octant** (1/8 of the circle) — the
 other seven come free from 8-way symmetry.
 **Used for:** the sun, the stickman's head and eyes, the clouds —
 and every **coin** (a gold disc + a lighter inner disc + a darker
-ring), the flower petals, and the palm coconuts.
+ring), the flower petals, the palm coconuts, and the round
+tree canopies (three overlapping filled circles).
 **Say in 30 seconds:** "We draw one eighth of the circle and mirror
 it seven times — the midpoint test tells us which pixel is closer."
 
@@ -127,9 +127,10 @@ it seven times — the midpoint test tells us which pixel is closer."
 **two regions** — in region 1 the curve is flatter (step mostly in
 x), in region 2 it is steeper (step mostly in y) — and 4-way
 symmetry instead of 8-way.
-**Used for:** the stickman's ears, the clouds, the pond, and
-the ground shadow under the player (a flat ellipse that
-shrinks as he jumps higher).
+**Used for:** the stickman's ears, the clouds, the pond, the
+ground shadow under the player (a flat ellipse that
+shrinks as he jumps higher), and every **rock** (a small
+round boulder: a filled ellipse with a dark outline).
 **Say in 30 seconds:** "Like the circle, but with two radii, two
 regions, and four-way symmetry."
 
@@ -151,9 +152,9 @@ A convex polygon crosses each scanline **exactly twice** — fill
 every pixel between the two crossing points. That is the whole
 algorithm.
 **Used for:** the island body (a wide trapezoid) and its sandy
-ends, the sea rectangle, the house roof, the tree canopies,
-the palm leaves — and every **rock** (a convex pentagon,
-filled solid).
+ends, the sea rectangle, the house roof, and the palm leaves.
+(The tree canopies and the rocks are round now — circles and
+ellipses — so they are no longer fill examples.)
 **Say in 30 seconds:** "For each row, find the two edges the row
 crosses and colour everything in between."
 

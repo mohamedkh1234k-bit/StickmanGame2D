@@ -14,20 +14,21 @@ Where each algorithm is used (so you can point at it):
   DDA line            stickman arms/legs/body, sun rays, house door,
                       flower stems, coin sparkles, wave dashes
   Bresenham line      tree trunks (incl. palm trunks),
-                      house walls, rock outline + light top edge
+                      house walls
   Midpoint circle     sun, stickman head + eyes, clouds, coins,
-                      palm coconuts
-  Midpoint ellipse    stickman ears, clouds, pond, ground shadow
+                      palm coconuts, round tree canopies
+  Midpoint ellipse    stickman ears, clouds, pond, ground shadow,
+                      rocks
   Hermite curve       stickman smile, curved grass top of the island
   Convex polygon fill island body, sand ends,
-                      house roof, tree canopies, palm leaves, rocks
+                      house roof, palm leaves
   Transformations     walking (translate), limb swing + sun arc (rotate),
                       S-key size (scale), T-key mirror (reflect),
                       coin pulse (scale)
 Coins: gold disc (midpoint circle) + lighter inner disc + darker
 ring + 4 sparkle lines — the game's collectables.
-Rocks: convex-pentagon fill (grey) + dark Bresenham outline +
-light top edge — the game's hazards.
+Rocks: round boulders — filled ellipse (midpoint ellipse)
++ dark outline + light spot — the game's hazards.
 """
 
 import math
@@ -54,6 +55,7 @@ C_ROOF = (0.70, 0.25, 0.20)
 C_DOOR = (0.45, 0.28, 0.12)
 C_TRUNK = (0.45, 0.28, 0.12)
 C_TREE = (0.15, 0.55, 0.20)
+C_TREE_LIGHT = (0.35, 0.75, 0.30)    # leaf highlight on the canopy
 C_PALM = (0.20, 0.68, 0.28)
 C_POND = (0.30, 0.60, 0.90)
 C_SUN = (1.00, 0.85, 0.20)
@@ -90,7 +92,7 @@ def ocean_points():
 
 def island_points():
     """The island: darker-green body (convex trapezoid), sandy
-    triangles at the two ends, and a bright grass top whose edge
+    quads at the two ends, and a bright grass top whose edge
     is ONE Hermite curve, filled down to the body."""
     out = []
     # body: a wide trapezoid, wider at the water line
@@ -98,9 +100,9 @@ def island_points():
     out.append((C_ISLAND, sorted(convex_polygon_fill(body))))
     # sand at the left and right ends, where the island meets the sea
     out.append((C_SAND, sorted(convex_polygon_fill(
-        [(0, 12), (9, 5), (0, 5)]))))
+        [(0, 12), (10, 12), (9, 5), (0, 5)]))))
     out.append((C_SAND, sorted(convex_polygon_fill(
-        [(100, 12), (91, 5), (100, 5)]))))
+        [(100, 12), (90, 12), (91, 5), (100, 5)]))))
     # grass top: a gentle Hermite bump, filled down to y = 10
     pts = hermite_curve((0, 12), (100, 12), (30, 5), (30, -5), steps=80)
     filled = set(pts)
@@ -130,13 +132,22 @@ def house_points():
 
 
 def tree_points(x, y, s=1.0):
-    """A tree: Bresenham trunk + convex-fill triangle canopy."""
+    """A tree: Bresenham trunk + a ROUND leafy canopy made of
+    three overlapping filled circles (midpoint circle), with a
+    lighter leaf highlight — no triangle anywhere, so it clearly
+    reads as a tree."""
     trunk = bresenham_line(x, y, x, y + int(6 * s))
-    top = [(x - int(5 * s), y + int(6 * s)),
-           (x, y + int(13 * s)),
-           (x + int(5 * s), y + int(6 * s))]
+    cx, cy = x, y + int(9 * s)
+    canopy = set()
+    canopy.update(filled_circle(cx, cy, int(4 * s)))
+    canopy.update(filled_circle(cx - int(3 * s), cy - int(2 * s),
+                                int(3 * s)))
+    canopy.update(filled_circle(cx + int(3 * s), cy - int(2 * s),
+                                int(3 * s)))
+    highlight = filled_circle(cx - int(2 * s), cy + int(1 * s), 1)
     return [(C_TRUNK, trunk),
-            (C_TREE, sorted(convex_polygon_fill(top)))]
+            (C_TREE, sorted(canopy)),
+            (C_TREE_LIGHT, sorted(highlight))]
 
 
 def palm_points(x, y, lean):
@@ -236,21 +247,17 @@ def coin_points(x, y, scale=1.0):
 
 
 def rock_points(x):
-    """A rock: a convex pentagon, filled by the scanline fill and
-    outlined with Bresenham, plus a lighter top edge where the
-    sun hits it — the game's hazard (-1 life on touch).
-    The pentagon is convex: every turn goes the same way, so the
-    scanline fill always finds exactly two crossings per row."""
-    verts = [(x - 4, 12), (x - 3, 17), (x, 19), (x + 4, 16), (x + 3, 12)]
-    edge = set()
-    n = len(verts)
-    for i in range(n):
-        edge.update(bresenham_line(*verts[i], *verts[(i + 1) % n]))
-    # light top edge: the two upper sides, in a lighter grey
-    top = bresenham_line(x - 3, 17, x, 19) + bresenham_line(x, 19, x + 4, 16)
-    return [(C_ROCK_EDGE, sorted(edge)),
-            (C_ROCK, sorted(convex_polygon_fill(verts))),
-            (C_ROCK_TOP, top)]
+    """A rock that reads as a rock, not a hill: a small round
+    boulder — a filled ellipse (midpoint ellipse) with a dark
+    outline and a light spot where the sun hits it. It sits ON
+    the grass (bottom at y = 12), so it is clearly a hazard in
+    the player's way, not part of the background.
+    Collision (game.py) still uses a circle of radius 3.5
+    centred at y = 15, which covers this boulder."""
+    cx, cy, rx, ry = x, 14, 3, 2
+    return [(C_ROCK, sorted(filled_ellipse(cx, cy, rx, ry))),
+            (C_ROCK_EDGE, sorted(midpoint_ellipse(cx, cy, rx, ry))),
+            (C_ROCK_TOP, sorted(filled_circle(cx - 1, cy + 1, 1)))]
 
 
 def shadow_points(x, feet_y):
