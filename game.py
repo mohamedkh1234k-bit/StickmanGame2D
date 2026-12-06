@@ -30,8 +30,8 @@ import math
 
 GROUND_Y = 12            # the ground line, same as in shapes.py
 WALK_SPEED = 10.0        # world units per second
-GRAVITY = 55.0           # pull-down, units per second squared
-JUMP_V = 34.0            # starting jump speed -> jump height ~10.5
+GRAVITY = 100.0          # pull-down, units per second squared
+JUMP_V = 50.0            # starting jump speed -> height ~12.5, air ~1.0 s
 PLAYER_R = 6.0           # player collision circle radius
 COIN_R = 2.0             # coin collision circle radius
 ROCK_R = 3.5             # rock collision circle radius

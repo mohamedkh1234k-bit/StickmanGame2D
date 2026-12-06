@@ -4,6 +4,7 @@ main.py — "From Primitives to Motion: Algorithmic Stickman GAME"
 Run:  python main.py            (a window opens, ~30 frames/second)
       python main.py --screenshot shot_game.png --frames 30
       python main.py --start --screenshot shot_game.png --frames 30
+      python main.py --start --jump --screenshot shot_jump.png --frames 12
       python main.py --labels --screenshot shot_labels.png --frames 30
       python main.py --win --screenshot shot_win.png --frames 30
 
@@ -185,12 +186,12 @@ def draw_labels(sun_x, sun_y):
     px = game.player_x
     py = GROUND_Y + game.feet_y
     draw_label(px - 16, py + 17, "DDA line")            # a stickman arm
-    draw_label(px + 8, py + 22, "Hermite curve")        # the smile
+    draw_label(px - 24, py + 22, "Hermite curve")       # the smile
     draw_label(px + 8, py + 4, "Transformation")        # the stickman
     draw_label(26, 21, "Bresenham line")                # the tree trunk
     draw_label(sun_x - 9, sun_y + 7, "Midpoint circle")  # the sun
     draw_label(13, 17, "Midpoint ellipse")              # the pond
-    draw_label(2, 44, "Convex polygon fill")            # the mountain
+    draw_label(70, 32, "Convex polygon fill")            # the house roof
 
 
 def draw_menu():
@@ -276,8 +277,9 @@ def display():
         for x, y in points:
             glVertex2f(float(x), float(y))
         glEnd()
-    if state["labels"]:
-        draw_labels(sun_x, sun_y)
+    if state["labels"] and game.state != "menu":
+        draw_labels(sun_x, sun_y)   # labels only while playing:
+    # on the menu they would sit on top of the start-screen text
     draw_hud(sun_y)
     glutSwapBuffers()
     FRAMES += 1
@@ -394,6 +396,9 @@ def main():
                     help="start with all coins collected (win screen)")
     ap.add_argument("--start", action="store_true",
                     help="skip the menu and start playing at once")
+    ap.add_argument("--jump", action="store_true",
+                    help="start playing and jump at once (for screenshots "
+                    "of the jump — the shadow shrinks as he rises)")
     ap.add_argument("--labels", action="store_true",
                     help="show the algorithm labels (H / F1 view)")
     ARGS = ap.parse_args()
@@ -401,6 +406,9 @@ def main():
         game.debug_win()
     if ARGS.start:
         game.start()
+    if ARGS.jump:
+        game.start()
+        game.jump()
     if ARGS.labels:
         state["labels"] = True
 

@@ -1,0 +1,1 @@
+{"customizations":{"vscode":{"extensions":["ms-python.python"]}},"image":"mcr.microsoft.com/devcontainers/python:3.12","name":"Stickman Game 2D","postCreateCommand":"sudo apt-get update && sudo apt-get install -y freeglut3-dev xvfb && pip install -r requirements.txt Pillow && python test_algorithms.py && python test_game.py","remoteUser":"vscode"}

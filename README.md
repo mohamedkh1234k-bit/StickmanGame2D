@@ -1,7 +1,7 @@
 # From Primitives to Motion: Algorithmic Stickman GAME
 
 A **lite** 2D game in Python + PyOpenGL. The same stickman scene
-as the animation version — sun, clouds, mountains, a house, trees
+as the animation version — sun, clouds, a house, trees
 and a pond — but now **you play it**: walk the stickman, jump
 over the rocks, collect all 8 coins, and win. Everything on
 screen is drawn by **7 algorithms only**, implemented by hand.
@@ -53,6 +53,7 @@ python test_algorithms.py         # unit tests, no window needed
 python test_game.py               # game-rules tests, no window
 python main.py                    # the game (opens on the start screen)
 python main.py --start            # skip the menu, start playing
+python main.py --start --jump     # start playing and jump at once
 python main.py --labels           # start with the algorithm labels on
 ```
 
@@ -60,6 +61,26 @@ python main.py --labels           # start with the algorithm labels on
   `run.bat` (it makes a venv, installs, tests, then starts).
 - **Linux:** `sudo apt install freeglut3-dev`, then `bash run.sh`.
 - **macOS:** `brew install freeglut`, then `bash run.sh`.
+
+## Try it in a GitHub Codespace (no install on your computer)
+
+The repo has a `.devcontainer/` (same pattern as the Treasure
+Island project): it uses Python 3.12, installs the system
+FreeGLUT library + Xvfb, then installs `requirements.txt` (and
+Pillow, only for taking screenshots) and runs both test files.
+
+1. On GitHub, click **Code** > **Codespaces** > **Create codespace
+   on main**, and wait for the setup to finish.
+2. In the Codespace terminal, take a screenshot of the game
+   (a Codespace has no desktop window, so the game is tested
+   headless):
+
+```bash
+xvfb-run -a python main.py --screenshot shot.png --frames 30
+```
+
+3. To play interactively (keyboard + jumping), run it on your own
+   computer instead — see above.
 
 ## The 7 algorithms — what they do, and how to explain each in 30 seconds
 
@@ -81,7 +102,7 @@ walks along it — one step per pixel on the longest side."
 **The idea:** a decision variable (`err`) tells you at each pixel
 whether to step East or North-East. No floats, no division — that is
 why it is faster than DDA and the classic textbook algorithm.
-**Used for:** the mountain edges, the tree trunks (the palm
+**Used for:** the tree trunks (the palm
 trunks are three short segments curving outwards), the house
 walls, the outline of every rock, and the light top edge of
 each rock.
@@ -106,7 +127,9 @@ it seven times — the midpoint test tells us which pixel is closer."
 **two regions** — in region 1 the curve is flatter (step mostly in
 x), in region 2 it is steeper (step mostly in y) — and 4-way
 symmetry instead of 8-way.
-**Used for:** the stickman's ears, the clouds, the pond.
+**Used for:** the stickman's ears, the clouds, the pond, and
+the ground shadow under the player (a flat ellipse that
+shrinks as he jumps higher).
 **Say in 30 seconds:** "Like the circle, but with two radii, two
 regions, and four-way symmetry."
 
@@ -128,9 +151,9 @@ A convex polygon crosses each scanline **exactly twice** — fill
 every pixel between the two crossing points. That is the whole
 algorithm.
 **Used for:** the island body (a wide trapezoid) and its sandy
-ends, the sea rectangle, the two mountain triangles, the house
-roof, the tree canopies, the palm leaves — and every **rock**
-(a convex pentagon, filled solid).
+ends, the sea rectangle, the house roof, the tree canopies,
+the palm leaves — and every **rock** (a convex pentagon,
+filled solid).
 **Say in 30 seconds:** "For each row, find the two edges the row
 crosses and colour everything in between."
 
@@ -158,9 +181,13 @@ to mirror."
 - **Jumping:** one line of physics, twice per frame:
   `vy -= GRAVITY * dt` (gravity pulls the speed down) and
   `feet_y += vy * dt` (the height follows the speed). Starting
-  speed 34 with gravity 55 gives a jump about 10.5 units high —
-  just enough to reach the air coins. Landing sets the height
-  back to 0.
+  speed 50 with gravity 100 gives a jump about 12.5 units high
+  (`50² / (2·100)`) and only about 1 second in the air
+  (`2·50 / 100`) — high and snappy, not floaty, so a standing
+  jump under an air coin collects it. A flat dark ellipse
+  (midpoint ellipse) stays on the ground under the player as
+  his shadow and shrinks as he rises, so the jump reads
+  clearly. Landing sets the height back to 0.
 - **Collision:** circle-circle. The player is one circle
   (centre: mid-body, radius 6). A coin is a circle of radius 2,
   a rock a circle of radius 3.5. Two circles touch when the
@@ -172,7 +199,7 @@ to mirror."
   day → sunset → night.
 - **Clouds:** plain translation to the right, wrapping around.
 
-## Project structure (7 files, that is all)
+## Project structure (7 files + the Codespace setup, that is all)
 
 | File | What is inside |
 | --- | --- |
@@ -183,6 +210,7 @@ to mirror."
 | `main.py` | The window, the start screen, the HUD + hint line, the H/F1 algorithm labels, the keyboard, the animation loop |
 | `test_algorithms.py` | Unit tests for every algorithm and matrix |
 | `test_game.py` | Tests for the game rules (collect, jump, hit, win, lose) |
+| `.devcontainer/` | GitHub Codespaces setup: Python 3.12 + FreeGLUT + Xvfb, installs the game and runs the tests automatically |
 
 ## What was left out on purpose
 

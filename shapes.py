@@ -13,13 +13,13 @@ grass.  The sun still travels day -> sunset -> night.
 Where each algorithm is used (so you can point at it):
   DDA line            stickman arms/legs/body, sun rays, house door,
                       flower stems, coin sparkles, wave dashes
-  Bresenham line      mountain edges, tree trunks (incl. palm trunks),
+  Bresenham line      tree trunks (incl. palm trunks),
                       house walls, rock outline + light top edge
   Midpoint circle     sun, stickman head + eyes, clouds, coins,
                       palm coconuts
-  Midpoint ellipse    stickman ears, clouds, pond
+  Midpoint ellipse    stickman ears, clouds, pond, ground shadow
   Hermite curve       stickman smile, curved grass top of the island
-  Convex polygon fill island body, sand ends, mountain triangles,
+  Convex polygon fill island body, sand ends,
                       house roof, tree canopies, palm leaves, rocks
   Transformations     walking (translate), limb swing + sun arc (rotate),
                       S-key size (scale), T-key mirror (reflect),
@@ -49,9 +49,6 @@ C_WAVE = (0.85, 0.92, 1.00)          # white wave dashes on the water
 C_GRASS = (0.25, 0.62, 0.25)         # bright green grass top
 C_ISLAND = (0.16, 0.45, 0.18)        # darker green island body
 C_SAND = (0.85, 0.75, 0.45)          # sandy beach at the island ends
-C_MTN1 = (0.35, 0.45, 0.60)
-C_MTN2 = (0.45, 0.55, 0.70)
-C_MTN_EDGE = (0.20, 0.28, 0.40)
 C_HOUSE = (0.85, 0.65, 0.40)
 C_ROOF = (0.70, 0.25, 0.20)
 C_DOOR = (0.45, 0.28, 0.12)
@@ -72,6 +69,7 @@ C_ROCK_TOP = (0.72, 0.72, 0.75)      # light edge where the sun hits
 C_FLOWER = (1.00, 0.45, 0.65)        # pink petals
 C_FLOWER_CENTRE = (1.00, 0.85, 0.20)
 C_STEM = (0.15, 0.50, 0.15)
+C_SHADOW = (0.10, 0.20, 0.10)        # dark green ground shadow
 
 
 # ----------------------------------------------------------------------
@@ -110,23 +108,6 @@ def island_points():
         for yy in range(10, y + 1):
             filled.add((x, yy))
     out.append((C_GRASS, sorted(filled)))
-    return out
-
-
-def mountain_points():
-    """Two mountains in the distance: Bresenham edges +
-    convex-polygon fill (triangles)."""
-    out = []
-    for verts, colour in [([(8, 12), (24, 42), (40, 12)], C_MTN1),
-                          ([(55, 12), (72, 36), (88, 12)], C_MTN2)]:
-        # edges with Bresenham (visible outline)
-        edge = set()
-        n = len(verts)
-        for i in range(n):
-            edge.update(bresenham_line(*verts[i], *verts[(i + 1) % n]))
-        out.append((C_MTN_EDGE, sorted(edge)))
-        # inside with scanline fill
-        out.append((colour, sorted(convex_polygon_fill(verts))))
     return out
 
 
@@ -272,6 +253,15 @@ def rock_points(x):
             (C_ROCK_TOP, top)]
 
 
+def shadow_points(x, feet_y):
+    """The ground shadow: a flat dark ellipse that stays on the
+    grass under the player (midpoint ellipse).  It shrinks as he
+    rises, so the jump reads clearly — high jump, small shadow."""
+    rx = max(2, int(round(6 - feet_y * 0.25)))
+    return [(C_SHADOW, sorted(filled_ellipse(int(round(x)), GROUND_Y,
+                                            rx, 1)))]
+
+
 # ----------------------------------------------------------------------
 # Stickman — built in LOCAL coordinates (feet at (0, 0), head ~ (0, 20)),
 # then transformed: scale -> reflect (T key) -> translate to the ground.
@@ -337,7 +327,6 @@ def build_scene(state):
     (x, y, scale)), rocks (list of x), show_stickman (False while
     flashing after a rock hit).  Returns [(colour, points)]."""
     scene = []
-    scene += mountain_points()
     scene += ocean_points()
     scene += island_points()
     scene += pond_points()
@@ -355,6 +344,7 @@ def build_scene(state):
     for cx, cy in state["clouds"]:
         scene += cloud_points(cx, cy)
     if state["show_stickman"]:
+        scene += shadow_points(state["stick_x"], state["stick_y"])
         scene += stickman_points(state["stick_x"],
                                  GROUND_Y + state["stick_y"],
                                  state["swing"], state["scale"],

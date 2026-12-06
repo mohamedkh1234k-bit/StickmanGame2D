@@ -57,14 +57,30 @@ def test_jump_physics():
         if g.on_ground:
             break
     assert g.on_ground and g.feet_y == 0.0, "the jump must land back"
-    # jump height: v^2 / (2*g) = 34^2 / 110 = 10.5 (within one step)
-    assert 9.0 < highest < 12.0, f"jump height {highest} is wrong"
+    # jump height: v^2 / (2*g) = 50^2 / 200 = 12.5 on paper
+    # (about 11.25 in the frame-by-frame simulation); it must be
+    # clearly higher than the old jump (~10.5 on paper)
+    assert 10.0 < highest < 13.0, f"jump height {highest} is wrong"
     # no double jump while in the air
     g.jump()
     vy_before = g.vy
     g.update(0.05, set())
     g.jump()                       # ignored: not on the ground
     assert g.vy < vy_before, "a second jump mid-air must be ignored"
+
+
+def test_jump_is_snappy():
+    """The jump must be quick, not floaty: up and down in about
+    1 second (air time = 2 * v0 / g = 2 * 50 / 100 = 1.0 s)."""
+    g = Game()
+    g.start()  # the game opens on the menu; SPACE starts it
+    g.jump()
+    steps = 0
+    while not g.on_ground and steps < 100:
+        g.update(0.05, set())
+        steps += 1
+    assert g.on_ground, "the jump must land"
+    assert steps <= 24, f"jump took {steps * 0.05:.2f}s — too floaty"
 
 
 def test_rock_costs_a_life_and_invincibility():
