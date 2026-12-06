@@ -15,10 +15,18 @@ Physics, in one line each (easy to explain):
     vy -= GRAVITY * dt      # gravity pulls the jump speed down
     feet_y += vy * dt       # the height follows the speed
 
+Jump over a rock, in numbers: the jump lasts 2*70/100 = 1.4 s,
+so walking (10 units/s) it carries you 14 units — wider than a
+rock's danger zone (about 9.7 units), so a jump started a few
+units before a rock lands safely past it.  (Before this fix the
+jump only carried 10 units while the danger zone was 12.8 wide,
+so NO jump could ever clear a rock — every jump failed.)
+
 Collision is circle-circle: two circles touch when the distance
 between their centres is less than the sum of their radii.
 The player is one circle: centre (x, ground + feet + 10), radius 6.
-A coin is a circle of radius 2, a rock a circle of radius 3.5.
+A coin is a circle of radius 2, a rock a circle of radius 2.5
+(a little smaller than the drawn boulder, so the hit is forgiving).
 
 States: 'menu' | 'playing' | 'paused' | 'won' | 'lost'.  The game
 opens on the menu; SPACE (or Enter) starts it.  R restarts from
@@ -31,10 +39,10 @@ import math
 GROUND_Y = 12            # the ground line, same as in shapes.py
 WALK_SPEED = 10.0        # world units per second
 GRAVITY = 100.0          # pull-down, units per second squared
-JUMP_V = 50.0            # starting jump speed -> height ~12.5, air ~1.0 s
+JUMP_V = 70.0            # starting jump speed -> height ~24.5, air ~1.4 s
 PLAYER_R = 6.0           # player collision circle radius
 COIN_R = 2.0             # coin collision circle radius
-ROCK_R = 3.5             # rock collision circle radius
+ROCK_R = 2.5             # rock collision circle radius (was 3.5: too wide)
 COLLECT_DIST = PLAYER_R + COIN_R    # 8.0
 HIT_DIST = PLAYER_R + ROCK_R        # 9.5
 INVINCIBLE_TIME = 2.0    # seconds of flashing safety after a hit

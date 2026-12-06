@@ -237,8 +237,8 @@ def draw_hud(sun_y):
     if game.state == "playing":
         # the hint line: the goal, always visible just under the score
         draw_text(12, WIN_H - 52,
-                  "Goal: collect 8 coins - jump with Up/Space,"
-                  " avoid the rocks - H: show algorithms")
+                  "Goal: collect 8 coins - jump EARLY, while walking,"
+                  " over the rocks")
     elif game.state == "paused":
         draw_text(WIN_W // 2 - 130, WIN_H // 2 + 40,
                   "PAUSED - press P to continue",

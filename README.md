@@ -182,16 +182,20 @@ to mirror."
 - **Jumping:** one line of physics, twice per frame:
   `vy -= GRAVITY * dt` (gravity pulls the speed down) and
   `feet_y += vy * dt` (the height follows the speed). Starting
-  speed 50 with gravity 100 gives a jump about 12.5 units high
-  (`50² / (2·100)`) and only about 1 second in the air
-  (`2·50 / 100`) — high and snappy, not floaty, so a standing
-  jump under an air coin collects it. A flat dark ellipse
+  speed 70 with gravity 100 gives a jump about 24.5 units high
+  (`70² / (2·100)`) and about 1.4 seconds in the air
+  (`2·70 / 100`) — high and snappy, not floaty, so a standing
+  jump under an air coin collects it, and a running jump carries
+  14 units, wider than a rock's danger zone (about 9.7), so it
+  can clear a rock. (With the old speed 50 the jump only carried
+  10 units while the danger zone was 12.8 wide, so no jump could
+  ever clear a rock.) A flat dark ellipse
   (midpoint ellipse) stays on the ground under the player as
   his shadow and shrinks as he rises, so the jump reads
   clearly. Landing sets the height back to 0.
 - **Collision:** circle-circle. The player is one circle
   (centre: mid-body, radius 6). A coin is a circle of radius 2,
-  a rock a circle of radius 3.5. Two circles touch when the
+  a rock a circle of radius 2.5. Two circles touch when the
   distance between their centres is less than the sum of their
   radii. No square roots: the code compares **squared**
   distances.

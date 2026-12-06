@@ -252,8 +252,9 @@ def rock_points(x):
     outline and a light spot where the sun hits it. It sits ON
     the grass (bottom at y = 12), so it is clearly a hazard in
     the player's way, not part of the background.
-    Collision (game.py) still uses a circle of radius 3.5
-    centred at y = 15, which covers this boulder."""
+    Collision (game.py) uses a circle of radius 2.5 centred
+    at y = 15 — a little smaller than the boulder, so the hit
+    is forgiving and a jump can clear it."""
     cx, cy, rx, ry = x, 14, 3, 2
     return [(C_ROCK, sorted(filled_ellipse(cx, cy, rx, ry))),
             (C_ROCK_EDGE, sorted(midpoint_ellipse(cx, cy, rx, ry))),

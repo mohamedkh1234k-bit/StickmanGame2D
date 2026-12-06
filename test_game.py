@@ -57,10 +57,9 @@ def test_jump_physics():
         if g.on_ground:
             break
     assert g.on_ground and g.feet_y == 0.0, "the jump must land back"
-    # jump height: v^2 / (2*g) = 50^2 / 200 = 12.5 on paper
-    # (about 11.25 in the frame-by-frame simulation); it must be
-    # clearly higher than the old jump (~10.5 on paper)
-    assert 10.0 < highest < 13.0, f"jump height {highest} is wrong"
+    # jump height: v^2 / (2*g) = 70^2 / 200 = 24.5 on paper
+    # (about 22.75 in the frame-by-frame simulation)
+    assert 21.0 < highest < 24.0, f"jump height {highest} is wrong"
     # no double jump while in the air
     g.jump()
     vy_before = g.vy
@@ -71,7 +70,7 @@ def test_jump_physics():
 
 def test_jump_is_snappy():
     """The jump must be quick, not floaty: up and down in about
-    1 second (air time = 2 * v0 / g = 2 * 50 / 100 = 1.0 s)."""
+    1.4 seconds (air time = 2 * v0 / g = 2 * 70 / 100 = 1.4 s)."""
     g = Game()
     g.start()  # the game opens on the menu; SPACE starts it
     g.jump()
@@ -80,7 +79,27 @@ def test_jump_is_snappy():
         g.update(0.05, set())
         steps += 1
     assert g.on_ground, "the jump must land"
-    assert steps <= 24, f"jump took {steps * 0.05:.2f}s — too floaty"
+    assert steps <= 28, f"jump took {steps * 0.05:.2f}s — too floaty"
+
+
+def test_jump_clears_rock():
+    """The bug the player hit: a running jump over a rock must
+    clear it without losing a life.  The jump carries 14 units
+    (1.4 s x 10 units/s) and a rock's danger zone is only about
+    9.7 units wide, so a jump started a few units before the
+    rock lands safely past it — from several takeoff spots."""
+    for rock_x in ROCK_POSITIONS:
+        for offset in (-8.0, -6.0, -5.0):
+            g = Game()
+            g.start()
+            g.player_x = rock_x + offset
+            g.jump()
+            while not g.on_ground:
+                g.update(0.05, {"right"})
+            assert g.lives == 3, (
+                f"jump from {offset} before rock at {rock_x} "
+                f"lost a life (landed at {g.player_x:.1f})")
+            assert g.player_x > rock_x, "the jump must pass the rock"
 
 
 def test_rock_costs_a_life_and_invincibility():
